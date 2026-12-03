@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+seed_users.py
+*seed*.py
+graphify-out/*
+!graphify-out/graph.json
+vector_store.json
+.codegraph/

@@ -1,0 +1,17 @@
+services:
+  backend:
+    build: ./java-grpc-backend
+    env_file: ./java-grpc-backend/.env      
+    restart: unless-stopped
+    # Không mở cổng 50051 ra ngoài: chỉ gateway trong cùng mạng Docker gọi tới.
+
+  gateway:
+    build: ./api-gateway
+    env_file: ./api-gateway/.env           
+    environment:
+      JAVA_GRPC_TARGET: backend:50051       
+    ports:
+      - "8000:8000"                         # app (điện thoại) gọi vào http://<IP máy>:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
