@@ -49,6 +49,7 @@ function InnerRoot() {
       <Theme name={themeName}>
         <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
           <SafeAreaProvider>
+            <KeyboardProvider>
             <SessionBootstrap>
               <Routes />
               <CallModal />
