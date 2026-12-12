@@ -1,6 +1,6 @@
 /**
  * CallModal.tsx
- * Component điều phối chính cho cuộc gọi thoại và video WebRTC trong ứng dụng
+ * Component điều phối chính cho cuộc gọi thoại và video (media qua LiveKit) trong ứng dụng
  * Tách biệt hoàn toàn logic (useCallController) và giao diện thành các thành phần chuyên biệt
  */
 import React from 'react';
@@ -11,27 +11,32 @@ import { CallHeader } from './CallHeader';
 import { AudioCallView } from './AudioCallView';
 import { GroupCallView } from './GroupCallView';
 import { CallControls } from './CallControls';
-import { CallWebViewEngine } from './CallWebViewEngine';
+import { CallLiveKitEngine } from './CallLiveKitEngine';
 
 export default function CallModal() {
   const c = useCallController();
 
   if (c.call.status === 'IDLE') return null;
 
-  const isFullVideo = c.isVideo && c.isConnected && !c.call.isVideoOff && !c.isGroup;
+  const isFullVideo = c.isVideo && c.isConnected && !c.call.isVideoOff;
 
   return (
     <Modal visible={true} animationType="fade" transparent={false} statusBarTranslucent>
       <View style={styles.container}>
-        {/* Động cơ đàm thoại âm thanh & video WebRTC */}
-        <CallWebViewEngine
-          webViewRef={c.webViewRef}
-          jitsiUrl={c.jitsiEmbeddedUrl}
-          isVideo={c.isVideo}
-          isVideoOff={c.call.isVideoOff}
-          isGroup={c.isGroup}
-          isConnected={c.isConnected}
-        />
+        {/* Động cơ âm thanh & video (LiveKit): chỉ nối phòng khi cuộc gọi đã được nhận */}
+        {c.isConnected && c.call.callId ? (
+          <CallLiveKitEngine
+            callId={c.call.callId}
+            isVideo={c.isVideo}
+            isGroup={c.isGroup}
+            isMuted={c.call.isMuted}
+            isVideoOff={c.call.isVideoOff}
+            isFrontCamera={c.call.isFrontCamera}
+            isSpeakerOn={c.call.isSpeakerOn}
+            onFatalError={c.handleEngineError}
+            onRoomDisconnected={c.handleRoomDisconnected}
+          />
+        ) : null}
 
         {/* Lớp hiển thị UI phủ lên trên (pointerEvents="box-none" khi đang xem video) */}
         <SafeAreaView
@@ -41,7 +46,7 @@ export default function CallModal() {
           <CallHeader isGroup={c.isGroup} isVideo={c.isVideo} />
 
           {/* Nội dung trung tâm */}
-          {c.isGroup ? (
+          {c.isGroup && !isFullVideo ? (
             <GroupCallView
               displayName={c.displayName}
               isCalling={c.isCalling}
@@ -49,7 +54,7 @@ export default function CallModal() {
               durationSeconds={c.call.durationSeconds}
               participants={c.call.participants}
             />
-          ) : !c.isVideo || !c.isConnected || c.call.isVideoOff ? (
+          ) : !isFullVideo ? (
             <AudioCallView
               displayName={c.displayName}
               displayAvatar={c.displayAvatar}

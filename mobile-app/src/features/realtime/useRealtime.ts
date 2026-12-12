@@ -14,6 +14,7 @@ const safeVibrateStop = () => {
 import {
   receiveIncomingCall,
   callConnected,
+  resetCall,
   setCallEnded,
 } from '../call/callSlice';
 import { registerCallWebSocketProvider } from '../call/callSignalEmitter';
@@ -35,7 +36,6 @@ import {
 } from '../presence/presenceSlice';
 import { logout } from '../session/sessionSlice';
 import type { Message } from '../../types/chat';
-import { webrtcService } from '../../services/webrtcService';
 
 interface WsMessagePayload {
   message_id: string;
@@ -89,7 +89,7 @@ export function useRealtime() {
       }
       // Đăng xuất: dừng rung chuông, đóng cuộc gọi đang dở (giải phóng mic/cam) và xóa thông báo của tài khoản cũ
       safeVibrateStop();
-      webrtcService.endAll();
+      dispatch(resetCall());
       Notifications.dismissAllNotificationsAsync().catch(() => {});
       return;
     }
@@ -425,7 +425,6 @@ export function useRealtime() {
                   callType: offer.call_type || 'audio',
                   isGroup: !!offer.is_group,
                   groupName: offer.group_name,
-                  offerSdp: offer.sdp,
                 })
               );
             } else if (data.type === 'CALL_ANSWER') {
@@ -433,28 +432,17 @@ export function useRealtime() {
               if (ans.accepted) {
                 safeVibrateStop();
                 dispatch(callConnected());
-                if (ans.sdp) {
-                  webrtcService.handleAnswer(ans.responder_id || ans.caller_id, ans.sdp);
-                }
-              }
-            } else if (data.type === 'ICE_CANDIDATE') {
-              const cand = data as any;
-              if (cand.candidate) {
-                webrtcService.handleIceCandidate(cand.sender_id, cand.candidate);
               }
             } else if (data.type === 'CALL_HANGUP') {
               safeVibrateStop();
-              webrtcService.endAll();
               const hang = data as any;
               dispatch(setCallEnded({ reason: hang.message || 'Cuộc gọi đã kết thúc' }));
             } else if (data.type === 'CALL_UNAVAILABLE') {
               safeVibrateStop();
-              webrtcService.endAll();
               const un = data as any;
               dispatch(setCallEnded({ reason: un.message || 'Người dùng hiện không trực tuyến' }));
             } else if (data.type === 'CALL_BUSY') {
               safeVibrateStop();
-              webrtcService.endAll();
               const b = data as any;
               dispatch(setCallEnded({ reason: b.message || 'Người dùng đang bận' }));
             }

@@ -180,6 +180,8 @@ export const callSlice = createSlice({
     },
 
     callConnected: (state) => {
+      // Gọi nhóm: người thứ hai, thứ ba nhận máy cũng gửi CALL_ANSWER, không được reset đồng hồ
+      if (state.status === 'CONNECTED') return;
       state.status = 'CONNECTED';
       state.durationSeconds = 0;
     },
