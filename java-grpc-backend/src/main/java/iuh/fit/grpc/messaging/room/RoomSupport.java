@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.messaging.room;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
@@ -8,6 +8,7 @@ import io.grpc.Status;
 import iuh.fit.grpc.chat.Room;
 import iuh.fit.grpc.chat.RoomMember;
 import iuh.fit.grpc.chat.RoomType;
+import iuh.fit.grpc.common.Ids;
 import org.bson.Document;
 
 import java.util.Collection;

@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.auth;
 
 import at.favre.lib.crypto.bcrypt.BCrypt;
 import com.mongodb.ErrorCategory;
@@ -37,6 +37,7 @@ import iuh.fit.grpc.chat.SetUserRoleRequest;
 import iuh.fit.grpc.chat.SetUserRoleResponse;
 import iuh.fit.grpc.chat.UpdateProfileRequest;
 import iuh.fit.grpc.chat.UpdateProfileResponse;
+import iuh.fit.grpc.common.Rpc;
 import iuh.fit.grpc.config.Env;
 import iuh.fit.grpc.config.MongoConfig;
 import org.bson.Document;

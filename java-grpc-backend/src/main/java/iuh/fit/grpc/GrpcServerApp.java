@@ -7,9 +7,9 @@ import iuh.fit.grpc.mail.ConsoleEmailSender;
 import iuh.fit.grpc.mail.EmailSender;
 import iuh.fit.grpc.mail.HttpEmailSender;
 import iuh.fit.grpc.mail.SmtpEmailSender;
-import iuh.fit.grpc.service.AuthServiceImpl;
-import iuh.fit.grpc.service.ChatServiceImpl;
-import iuh.fit.grpc.service.OtpService;
+import iuh.fit.grpc.auth.AuthServiceImpl;
+import iuh.fit.grpc.messaging.ChatServiceImpl;
+import iuh.fit.grpc.auth.OtpService;
 
 import java.io.IOException;
 

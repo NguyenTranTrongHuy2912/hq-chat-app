@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.messaging.realtime;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;

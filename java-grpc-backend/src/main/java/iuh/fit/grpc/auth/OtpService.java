@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.auth;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;

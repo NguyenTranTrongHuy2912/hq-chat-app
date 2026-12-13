@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.user;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-import static iuh.fit.grpc.service.Rpc.fail;
+import static iuh.fit.grpc.common.Rpc.fail;
 
 /** Tìm người dùng theo tên hoặc theo email (hỗ trợ cả chữ hoa, chữ thường và tìm theo tiền tố/hậu tố). */
 public class UserSearchService {

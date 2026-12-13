@@ -1,4 +1,4 @@
-package iuh.fit.grpc.service;
+package iuh.fit.grpc.messaging.friend;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
@@ -22,6 +22,7 @@ import iuh.fit.grpc.chat.RespondFriendRequestResp;
 import iuh.fit.grpc.chat.SendFriendRequestReq;
 import iuh.fit.grpc.chat.SendFriendRequestResp;
 import iuh.fit.grpc.chat.UserSummary;
+import iuh.fit.grpc.messaging.realtime.RealtimeHub;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
