@@ -14,7 +14,6 @@
         <grpc.version>1.75.0</grpc.version>
         <protobuf.version>3.25.3</protobuf.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <os.detected.classifier>linux-x86_64</os.detected.classifier>
     </properties>
 
     <dependencies>
