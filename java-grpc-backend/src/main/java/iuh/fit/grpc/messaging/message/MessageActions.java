@@ -537,7 +537,7 @@ public class MessageActions {
 
     /**
      * Nếu tin vừa đổi đang là "tin cuối" của phòng thì cập nhật nội dung hiển thị ở danh sách phòng.
-     * Khớp theo message_id trong last_message (cùng cấu trúc ChatServiceImpl.updateLastMessage ghi).
+     * Khớp theo message_id trong last_message (cùng cấu trúc RoomSupport.updateLastMessage ghi).
      */
     private void refreshLastMessage(String roomId, String messageId, String newContent) {
         try {

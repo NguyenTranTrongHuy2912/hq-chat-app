@@ -94,7 +94,6 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
     private static final int MAX_GROUP_MEMBERS = 100;
     private static final int MAX_ROOMS_PER_LIST = 200;
     private static final int MAX_MEDIA_URL = 500;
-    private static final String IMAGE_PREVIEW = "Đã gửi một ảnh";
 
     private final MongoDatabase database = MongoConfig.getDatabase();
     private final MongoCollection<Document> messageCollection = database.getCollection("messages");
@@ -109,7 +108,7 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
     private final UserSearchService userSearch = new UserSearchService(database);
 
     private final MessageActions actions =
-            new MessageActions(database, hub::broadcastToRoom, this::updateLastMessage);
+            new MessageActions(database, hub::broadcastToRoom, support::updateLastMessage);
 
     public ChatServiceImpl() {
         Thread t = new Thread(this::ensureIndexes, "mongo-index-init");
@@ -227,7 +226,7 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
         }
 
         if (inserted) {
-            updateLastMessage(request);
+            support.updateLastMessage(request);
             ChatEvent event = ChatEvent.newBuilder()
                     .setEventType(EventType.EVENT_NEW_MESSAGE)
                     .setMessage(request)
@@ -243,30 +242,6 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
                 .setTimestamp(savedTimestamp)
                 .build());
         out.onCompleted();
-    }
-
-    /** Cập nhật "tin cuối" của phòng. Lỗi ở đây không làm hỏng việc gửi vì tin đã được lưu. */
-    private void updateLastMessage(ChatMessage m) {
-        try {
-            roomCollection.updateOne(
-                    Filters.and(
-                            Filters.eq("_id", m.getRoomId()),
-                            Filters.or(
-                                    Filters.exists("last_message", false),
-                                    Filters.lt("last_message.timestamp", m.getTimestamp()))),
-                    Updates.combine(
-                            Updates.set("last_message", new Document()
-                                    .append("message_id", m.getMessageId())
-                                    .append("sender_id", m.getSenderId())
-                                    .append("content", m.getType() == MessageType.MESSAGE_TYPE_IMAGE
-                                            ? IMAGE_PREVIEW
-                                            : m.getType() == MessageType.MESSAGE_TYPE_VIDEO
-                                            ? "[Video]" : m.getContent())
-                                    .append("timestamp", m.getTimestamp())),
-                            Updates.max("updated_at", m.getTimestamp())));
-        } catch (Exception e) {
-            log.warn("Không cập nhật được tin cuối của phòng {}", m.getRoomId(), e);
-        }
     }
 
     @Override
@@ -794,7 +769,7 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
                 .setTimestamp(now)
                 .setType(MessageType.MESSAGE_TYPE_TEXT)
                 .build();
-        updateLastMessage(msg);
+        support.updateLastMessage(msg);
         hub.broadcastToRoom(roomId, ChatEvent.newBuilder()
                 .setEventType(EventType.EVENT_NEW_MESSAGE)
                 .setMessage(msg)

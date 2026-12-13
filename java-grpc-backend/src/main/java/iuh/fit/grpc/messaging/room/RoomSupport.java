@@ -16,8 +16,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Các hàm đọc dùng chung cho nhiều service: kiểm tra thành viên phòng, tên hiển thị, dựng Room cho từng người xem. */
+import com.mongodb.client.model.Updates;
+import iuh.fit.grpc.chat.ChatMessage;
+import iuh.fit.grpc.chat.MessageType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Các hàm dùng chung cho nhiều service: kiểm tra thành viên phòng, tên hiển thị, dựng Room, cập nhật tin cuối. */
 public class RoomSupport {
+    private static final Logger log = LoggerFactory.getLogger(RoomSupport.class);
+    private static final String IMAGE_PREVIEW = "Đã gửi một ảnh";
     private final MongoCollection<Document> rooms;
     private final MongoCollection<Document> users;
     private final MongoCollection<Document> messages;
@@ -44,6 +52,30 @@ public class RoomSupport {
             return Status.PERMISSION_DENIED.withDescription("Bạn không thuộc phòng này");
         }
         return null;
+    }
+
+    /** Cập nhật "tin cuối" của phòng. Lỗi ở đây không làm hỏng việc gửi vì tin đã được lưu. */
+    public void updateLastMessage(ChatMessage m) {
+        try {
+            rooms.updateOne(
+                    Filters.and(
+                            Filters.eq("_id", m.getRoomId()),
+                            Filters.or(
+                                    Filters.exists("last_message", false),
+                                    Filters.lt("last_message.timestamp", m.getTimestamp()))),
+                    Updates.combine(
+                            Updates.set("last_message", new Document()
+                                    .append("message_id", m.getMessageId())
+                                    .append("sender_id", m.getSenderId())
+                                    .append("content", m.getType() == MessageType.MESSAGE_TYPE_IMAGE
+                                            ? IMAGE_PREVIEW
+                                            : m.getType() == MessageType.MESSAGE_TYPE_VIDEO
+                                            ? "[Video]" : m.getContent())
+                                    .append("timestamp", m.getTimestamp())),
+                            Updates.max("updated_at", m.getTimestamp())));
+        } catch (Exception e) {
+            log.warn("Không cập nhật được tin cuối của phòng {}", m.getRoomId(), e);
+        }
     }
 
     public static final int MAX_GROUP_NAME = 50;
