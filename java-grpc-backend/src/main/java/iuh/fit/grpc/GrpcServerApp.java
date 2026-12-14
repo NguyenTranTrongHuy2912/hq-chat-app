@@ -10,6 +10,8 @@ import iuh.fit.grpc.mail.SmtpEmailSender;
 import iuh.fit.grpc.auth.AuthServiceImpl;
 import iuh.fit.grpc.messaging.ChatServiceImpl;
 import iuh.fit.grpc.auth.OtpService;
+import iuh.fit.grpc.config.MongoConfig;
+import iuh.fit.grpc.config.MongoIndexes;
 
 import java.io.IOException;
 
@@ -25,6 +27,8 @@ public class GrpcServerApp {
             case "brevo" -> new HttpEmailSender();
             default -> new ConsoleEmailSender();
         };
+
+        MongoIndexes.ensureAsync(MongoConfig.getDatabase());
 
         Server server = ServerBuilder.forPort(port)
                 .addService(new ChatServiceImpl())

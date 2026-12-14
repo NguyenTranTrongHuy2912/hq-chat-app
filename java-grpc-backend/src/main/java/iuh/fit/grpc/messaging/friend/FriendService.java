@@ -3,25 +3,11 @@ package iuh.fit.grpc.messaging.friend;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.IndexOptions;
-import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
-import iuh.fit.grpc.chat.ChatEvent;
-import iuh.fit.grpc.chat.EventType;
-import iuh.fit.grpc.chat.FriendRequestItem;
-import iuh.fit.grpc.chat.FriendRequestStatus;
-import iuh.fit.grpc.chat.ListFriendRequestsReq;
-import iuh.fit.grpc.chat.ListFriendRequestsResp;
-import iuh.fit.grpc.chat.ListFriendsReq;
-import iuh.fit.grpc.chat.ListFriendsResp;
-import iuh.fit.grpc.chat.RespondFriendRequestReq;
-import iuh.fit.grpc.chat.RespondFriendRequestResp;
-import iuh.fit.grpc.chat.SendFriendRequestReq;
-import iuh.fit.grpc.chat.SendFriendRequestResp;
-import iuh.fit.grpc.chat.UserSummary;
+import iuh.fit.grpc.chat.*;
 import iuh.fit.grpc.messaging.realtime.RealtimeHub;
 import org.bson.Document;
 import org.slf4j.Logger;
@@ -45,17 +31,6 @@ public class FriendService {
         this.friendRequestCollection = db.getCollection("friend_requests");
         this.friendshipCollection = db.getCollection("friendships");
         this.hub = hub;
-    }
-
-    /** Gọi từ ChatServiceImpl.ensureIndexes (chạy nền một lần lúc khởi động). */
-    public void ensureIndexes() {
-            friendRequestCollection.createIndex(Indexes.compoundIndex(
-                    Indexes.ascending("receiver_id"),
-                    Indexes.ascending("status")));
-            friendshipCollection.createIndex(Indexes.compoundIndex(
-                            Indexes.ascending("user_id"),
-                            Indexes.ascending("friend_id")),
-                    new IndexOptions().unique(true));
     }
 
     public void sendFriendRequest(SendFriendRequestReq request, StreamObserver<SendFriendRequestResp> out) {

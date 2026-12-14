@@ -1,9 +1,6 @@
 package iuh.fit.grpc.messaging;
 
-import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
-import com.mongodb.client.model.IndexOptions;
-import com.mongodb.client.model.Indexes;
 import io.grpc.stub.StreamObserver;
 import iuh.fit.grpc.chat.*;
 import iuh.fit.grpc.config.MongoConfig;
@@ -14,7 +11,6 @@ import iuh.fit.grpc.messaging.realtime.RealtimeHub;
 import iuh.fit.grpc.messaging.room.RoomService;
 import iuh.fit.grpc.messaging.room.RoomSupport;
 import iuh.fit.grpc.user.UserSearchService;
-import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,9 +20,6 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
     private static final Logger log = LoggerFactory.getLogger(ChatServiceImpl.class);
 
     private final MongoDatabase database = MongoConfig.getDatabase();
-    private final MongoCollection<Document> messageCollection = database.getCollection("messages");
-    private final MongoCollection<Document> roomCollection = database.getCollection("rooms");
-
 
     // Thu hồi, sửa, cảm xúc, bình chọn, ghim, đánh dấu sao: logic nằm ở MessageActions
     // Hạ tầng dùng chung: realtime stream và các hàm đọc phòng. Các service tách ra sau này nhận lại hai đối tượng này.
@@ -39,29 +32,6 @@ public class ChatServiceImpl extends ChatServiceGrpc.ChatServiceImplBase {
 
     private final MessageActions actions =
             new MessageActions(database, hub::broadcastToRoom, support::updateLastMessage);
-
-    public ChatServiceImpl() {
-        Thread t = new Thread(this::ensureIndexes, "mongo-index-init");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private void ensureIndexes() {
-        try {
-            messageCollection.createIndex(Indexes.compoundIndex(
-                    Indexes.ascending("room_id"),
-                    Indexes.descending("timestamp")));
-            roomCollection.createIndex(Indexes.compoundIndex(
-                    Indexes.ascending("member_ids"),
-                    Indexes.descending("updated_at")));
-            roomCollection.createIndex(Indexes.ascending("direct_key"),
-                    new IndexOptions().unique(true).sparse(true));
-            friends.ensureIndexes();
-            log.info("Đã tạo xong index MongoDB");
-        } catch (Exception e) {
-            log.error("Không tạo được index (sẽ không retry): {}", e.getMessage());
-        }
-    }
 
     // ------------------------------------------------------------------ Tin nhắn
 
