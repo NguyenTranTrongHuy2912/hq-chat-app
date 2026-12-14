@@ -6,7 +6,10 @@ import com.mongodb.client.model.Indexes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Nơi duy nhất định nghĩa index MongoDB của cả ứng dụng. */
+/**
+ * Index MongoDB của phần nhắn tin: messages, rooms, friend_requests, friendships.
+ * Index của users (AuthServiceImpl) và otp_codes (OtpService) vẫn được tạo đồng bộ trong constructor của hai class đó.
+ */
 public final class MongoIndexes {
     private static final Logger log = LoggerFactory.getLogger(MongoIndexes.class);
 
