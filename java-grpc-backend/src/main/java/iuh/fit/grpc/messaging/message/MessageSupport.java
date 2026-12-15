@@ -34,7 +34,7 @@ class MessageSupport {
     }
 
     /** Ném NOT_FOUND / PERMISSION_DENIED nếu phòng không có hoặc user không thuộc phòng. */
-    Document requireMember(String roomId, String userId) {
+    void requireMember(String roomId, String userId) {
         Document room = rooms.find(Filters.eq("_id", roomId))
                 .projection(Projections.include("member_ids")).first();
         if (room == null) {
@@ -44,7 +44,6 @@ class MessageSupport {
         if (members == null || !members.contains(userId)) {
             throw Status.PERMISSION_DENIED.withDescription("Bạn không thuộc phòng này").asRuntimeException();
         }
-        return room;
     }
 
     Document findMessage(String roomId, String messageId, String notFound) {
