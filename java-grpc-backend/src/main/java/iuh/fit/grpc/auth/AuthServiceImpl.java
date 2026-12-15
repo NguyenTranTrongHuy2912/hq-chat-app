@@ -6,8 +6,6 @@ import com.mongodb.MongoWriteException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
-import com.mongodb.client.model.IndexOptions;
-import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.Updates;
 import com.mongodb.client.result.UpdateResult;
@@ -38,7 +36,6 @@ import iuh.fit.grpc.chat.SetUserRoleResponse;
 import iuh.fit.grpc.chat.UpdateProfileRequest;
 import iuh.fit.grpc.chat.UpdateProfileResponse;
 import iuh.fit.grpc.common.Rpc;
-import iuh.fit.grpc.config.Env;
 import iuh.fit.grpc.config.MongoConfig;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -46,95 +43,36 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
+
+import static iuh.fit.grpc.auth.AuthValidator.requireValidEmail;
+import static iuh.fit.grpc.auth.AuthValidator.normalizeEmail;
+import static iuh.fit.grpc.auth.AuthValidator.requirePassword;
+import static iuh.fit.grpc.auth.AuthValidator.requireOtpCode;
+import static iuh.fit.grpc.auth.AuthValidator.MAX_DISPLAY_NAME;
+import static iuh.fit.grpc.auth.AuthValidator.MAX_PASSWORD;
+import static iuh.fit.grpc.auth.UserBootstrap.roleFor;
 
 public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
     private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final int BCRYPT_COST = 12;
     private static final String DUMMY_HASH =
             BCrypt.withDefaults().hashToString(BCRYPT_COST, "dummy-password".toCharArray());
 
-    // Quy tắc nhập liệu: một nơi duy nhất cho đăng ký, đặt lại và đổi mật khẩu
-    private static final int MAX_DISPLAY_NAME = 50;
-    private static final int MIN_PASSWORD = 6;
-    private static final int MAX_PASSWORD = 64;
     private static final String BAD_LOGIN = "Sai tài khoản hoặc mật khẩu";
-
-    /** Email được cấp quyền ADMIN: biến ADMIN_EMAILS, cách nhau bằng dấu phẩy. Đọc qua Env nên có hiệu lực cả khi chạy bằng file .env. */
-    private static final Set<String> ADMIN_EMAILS = parseAdminEmails(Env.get("ADMIN_EMAILS", ""));
 
     private final MongoCollection<Document> users =
             MongoConfig.getDatabase().getCollection("users");
     private final OtpService otpService;
+    private final AdminService admin = new AdminService(MongoConfig.getDatabase());
 
     public AuthServiceImpl(OtpService otpService) {
         this.otpService = otpService;
-        users.createIndex(Indexes.ascending("account"), new IndexOptions().unique(true));
-        try {
-            // Tự động khởi tạo Role (ADMIN / USER) và trạng thái is_active trên MongoDB từ ADMIN_EMAILS
-            if (!ADMIN_EMAILS.isEmpty()) {
-                users.updateMany(Filters.in("account", ADMIN_EMAILS), Updates.set("role", "ADMIN"));
-            }
-            users.updateMany(Filters.exists("role", false), Updates.set("role", "USER"));
-            users.updateMany(Filters.exists("is_active", false), Updates.set("is_active", true));
-        } catch (Exception e) {
-            log.warn("Cập nhật chỉ mục và Role trong MongoDB: {}", e.getMessage());
-        }
+        UserBootstrap.ensure(users);
     }
 
     // ------------------------------------------------------------------ Hàm dùng chung
-
-    private static Set<String> parseAdminEmails(String raw) {
-        Set<String> emails = new HashSet<>();
-        for (String email : raw.split(",")) {
-            String clean = email.trim().toLowerCase(Locale.ROOT);
-            if (!clean.isEmpty()) emails.add(clean);
-        }
-        return emails;
-    }
-
-    /** Quyết định role khi tạo tài khoản. */
-    private static String roleFor(String account) {
-        return ADMIN_EMAILS.contains(account) ? "ADMIN" : "USER";
-    }
-
-    static String normalizeEmail(String raw) {
-        return raw.trim().toLowerCase(Locale.ROOT);
-    }
-
-    static boolean isValidEmail(String email) {
-        return email.length() <= 254 && EMAIL.matcher(email).matches();
-    }
-
-    private static String requireValidEmail(String raw) {
-        String account = normalizeEmail(raw);
-        if (!isValidEmail(account)) {
-            throw Rpc.error(Status.INVALID_ARGUMENT, "Email không hợp lệ");
-        }
-        return account;
-    }
-
-    private static String requirePassword(String password) {
-        if (password.length() < MIN_PASSWORD || password.length() > MAX_PASSWORD) {
-            throw Rpc.error(Status.INVALID_ARGUMENT,
-                    "Mật khẩu phải từ " + MIN_PASSWORD + " đến " + MAX_PASSWORD + " ký tự");
-        }
-        return password;
-    }
-
-    private static String requireOtpCode(String raw) {
-        String code = raw.trim();
-        if (code.isEmpty()) {
-            throw Rpc.error(Status.INVALID_ARGUMENT, "Thiếu mã OTP");
-        }
-        return code;
-    }
 
     /** Lỗi nghiệp vụ của OtpService giữ nguyên; lỗi lạ trả INTERNAL kèm log. */
     private void verifyOtp(String account, String purpose, String code) {
@@ -340,99 +278,30 @@ public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
         }, "Không đổi được mật khẩu");
     }
 
+    // ------------------------------------------------------------------ Quản trị (logic ở AdminService)
+
     @Override
     public void getUserStatus(GetUserStatusRequest request, StreamObserver<GetUserStatusResponse> out) {
-        Rpc.respond(out, () -> {
-            String userId = request.getUserId();
-            if (userId.isBlank()) {
-                throw Rpc.error(Status.INVALID_ARGUMENT, "Thiếu user_id");
-            }
-            Document user = users.find(Filters.eq("_id", userId)).first();
-            if (user == null) {
-                throw userNotFound();
-            }
-            String role = user.getString("role");
-            if (role == null || role.isBlank()) role = "USER";
-            boolean isActive = user.getBoolean("is_active", true);
-            long pwdChanged = 0L;
-            if (user.containsKey("password_changed_at")) {
-                Object val = user.get("password_changed_at");
-                if (val instanceof Number n) pwdChanged = n.longValue();
-            }
-            return GetUserStatusResponse.newBuilder()
-                    .setUserId(userId)
-                    .setRole(role)
-                    .setIsActive(isActive)
-                    .setPasswordChangedAt(pwdChanged)
-                    .build();
-        }, "Không lấy được trạng thái người dùng");
+        Rpc.respond(out, () -> admin.getUserStatus(request), "Không lấy được trạng thái người dùng");
     }
 
     @Override
     public void setUserRole(SetUserRoleRequest request, StreamObserver<SetUserRoleResponse> out) {
-        Rpc.respond(out, () -> {
-            String userId = request.getUserId();
-            String role = request.getRole();
-            if (userId.isBlank()) {
-                throw Rpc.error(Status.INVALID_ARGUMENT, "Thiếu user_id");
-            }
-            String normRole = "ADMIN".equalsIgnoreCase(role) ? "ADMIN" : "USER";
-            users.updateOne(Filters.eq("_id", userId), Updates.set("role", normRole));
-            return SetUserRoleResponse.newBuilder()
-                    .setIsSuccess(true)
-                    .setUserId(userId)
-                    .setRole(normRole)
-                    .build();
-        }, "Không cập nhật được quyền người dùng");
+        Rpc.respond(out, () -> admin.setUserRole(request), "Không cập nhật được quyền người dùng");
     }
 
     @Override
     public void setUserActive(SetUserActiveRequest request, StreamObserver<SetUserActiveResponse> out) {
-        Rpc.respond(out, () -> {
-            String userId = request.getUserId();
-            boolean isActive = request.getIsActive();
-            if (userId.isBlank()) {
-                throw Rpc.error(Status.INVALID_ARGUMENT, "Thiếu user_id");
-            }
-            users.updateOne(Filters.eq("_id", userId), Updates.set("is_active", isActive));
-            return SetUserActiveResponse.newBuilder()
-                    .setIsSuccess(true)
-                    .setUserId(userId)
-                    .setIsActive(isActive)
-                    .build();
-        }, "Không cập nhật được trạng thái tài khoản");
+        Rpc.respond(out, () -> admin.setUserActive(request), "Không cập nhật được trạng thái tài khoản");
     }
 
     @Override
     public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
-        Rpc.respond(out, () -> {
-            String userId = request.getUserId();
-            if (userId.isBlank()) {
-                throw Rpc.error(Status.INVALID_ARGUMENT, "Thiếu user_id");
-            }
-            users.deleteOne(Filters.eq("_id", userId));
-            return DeleteUserResponse.newBuilder()
-                    .setIsSuccess(true)
-                    .setUserId(userId)
-                    .build();
-        }, "Không xóa được người dùng");
+        Rpc.respond(out, () -> admin.deleteUser(request), "Không xóa được người dùng");
     }
 
     @Override
     public void getSystemStats(GetSystemStatsRequest request, StreamObserver<GetSystemStatsResponse> out) {
-        Rpc.respond(out, () -> {
-            long totalUsers = users.countDocuments();
-            long totalAdmins = users.countDocuments(Filters.eq("role", "ADMIN"));
-            long totalActiveUsers = users.countDocuments(Filters.eq("is_active", true));
-            long totalRooms = MongoConfig.getDatabase().getCollection("rooms").countDocuments();
-            long totalMessages = MongoConfig.getDatabase().getCollection("messages").countDocuments();
-            return GetSystemStatsResponse.newBuilder()
-                    .setTotalUsers(totalUsers)
-                    .setTotalAdmins(totalAdmins)
-                    .setTotalActiveUsers(totalActiveUsers)
-                    .setTotalRooms(totalRooms)
-                    .setTotalMessages(totalMessages)
-                    .build();
-        }, "Không lấy được thống kê hệ thống");
+        Rpc.respond(out, () -> admin.getSystemStats(request), "Không lấy được thống kê hệ thống");
     }
 }
