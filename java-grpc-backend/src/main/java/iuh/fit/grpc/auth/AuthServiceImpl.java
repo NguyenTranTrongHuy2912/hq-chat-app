@@ -302,6 +302,6 @@ public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
 
     @Override
     public void getSystemStats(GetSystemStatsRequest request, StreamObserver<GetSystemStatsResponse> out) {
-        Rpc.respond(out, () -> admin.getSystemStats(request), "Không lấy được thống kê hệ thống");
+        Rpc.respond(out, admin::getSystemStats, "Không lấy được thống kê hệ thống");
     }
 }

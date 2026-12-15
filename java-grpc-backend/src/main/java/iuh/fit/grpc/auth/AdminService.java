@@ -90,7 +90,7 @@ class AdminService {
                 .build();
     }
 
-    GetSystemStatsResponse getSystemStats(GetSystemStatsRequest request) {
+    GetSystemStatsResponse getSystemStats() {
         long totalUsers = users.countDocuments();
         long totalAdmins = users.countDocuments(Filters.eq("role", "ADMIN"));
         long totalActiveUsers = users.countDocuments(Filters.eq("is_active", true));
