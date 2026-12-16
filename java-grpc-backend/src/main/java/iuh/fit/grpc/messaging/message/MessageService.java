@@ -46,12 +46,14 @@ public class MessageService {
 
     public void sendMessage(ChatMessage request, StreamObserver<ChatResponse> out) {
         MessageType type = request.getType();
-        if (type != MessageType.MESSAGE_TYPE_TEXT && type != MessageType.MESSAGE_TYPE_IMAGE && type != MessageType.MESSAGE_TYPE_VIDEO) {
+        if (type != MessageType.MESSAGE_TYPE_TEXT && type != MessageType.MESSAGE_TYPE_IMAGE
+                && type != MessageType.MESSAGE_TYPE_VIDEO && type != MessageType.MESSAGE_TYPE_FILE) {
             out.onError(Status.INVALID_ARGUMENT
                     .withDescription("Loại tin nhắn chưa được hỗ trợ").asRuntimeException());
             return;
         }
         boolean isMedia = type == MessageType.MESSAGE_TYPE_IMAGE || type == MessageType.MESSAGE_TYPE_VIDEO;
+        boolean isFile = type == MessageType.MESSAGE_TYPE_FILE;
 
         if (request.getMessageId().isBlank() || request.getRoomId().isBlank()
                 || request.getSenderId().isBlank()) {
@@ -60,7 +62,7 @@ public class MessageService {
                     .asRuntimeException());
             return;
         }
-        if (isMedia) {
+        if (isMedia || isFile) {
             String url = request.getMediaUrl();
             if (url.isBlank() || url.length() > MAX_MEDIA_URL || !url.startsWith("https://")) {
                 out.onError(Status.INVALID_ARGUMENT
@@ -89,7 +91,8 @@ public class MessageService {
         boolean inserted = false;
         try {
             String typeStr = type == MessageType.MESSAGE_TYPE_IMAGE ? "IMAGE"
-                    : type == MessageType.MESSAGE_TYPE_VIDEO ? "VIDEO" : "TEXT";
+                    : type == MessageType.MESSAGE_TYPE_VIDEO ? "VIDEO"
+                    : isFile ? "FILE" : "TEXT";
             Document message = new Document()
                     .append("_id", request.getMessageId())
                     .append("room_id", request.getRoomId())
@@ -104,8 +107,21 @@ public class MessageService {
                 if (request.getMediaDurationMs() > 0) {
                     message.append("media_duration_ms", request.getMediaDurationMs());
                 }
+            } else if (isFile) {
+                message.append("media_url", request.getMediaUrl());
             }
-            if (!request.getReplyTo().isBlank()) message.append("reply_to", request.getReplyTo());
+            if (!request.getReplyTo().isBlank()) {
+                String reply = request.getReplyTo();
+                Object stored = reply;
+                if (reply.startsWith("{")) {
+                    try {
+                        stored = Document.parse(reply);
+                    } catch (Exception ignored) {
+                        // không phải JSON hợp lệ: lưu nguyên chuỗi
+                    }
+                }
+                message.append("reply_to", stored);
+            }
             if (!request.getFileName().isBlank()) message.append("file_name", request.getFileName());
             if (request.getFileSize() > 0) message.append("file_size", request.getFileSize());
             if (!request.getPollId().isBlank()) message.append("poll_id", request.getPollId());
@@ -201,7 +217,10 @@ public class MessageService {
                             .setMediaWidth(d.getInteger("media_width", 0))
                             .setMediaHeight(d.getInteger("media_height", 0))
                             .setMediaDurationMs(d.getLong("media_duration_ms") != null ? d.getLong("media_duration_ms") : 0);
-                }
+                } else if ("FILE".equals(d.getString("type"))) {
+                mb.setType(MessageType.MESSAGE_TYPE_FILE)
+                        .setMediaUrl(Objects.toString(d.getString("media_url"), ""));
+            }
                 Object replyObj = d.get("reply_to");
                 if (replyObj instanceof String replyStr && !replyStr.isEmpty()) {
                     mb.setReplyTo(replyStr);
