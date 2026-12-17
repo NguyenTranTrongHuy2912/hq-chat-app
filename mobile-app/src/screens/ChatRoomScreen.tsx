@@ -60,7 +60,6 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { clearDraft, setDraft } from '../features/chat/chatSlice';
 import { startOutgoingCall } from '../features/call/callSlice';
 import { isCallWebSocketConnected, sendCallSignal } from '../features/call/callSignalEmitter';
-import { webrtcService } from '../services/webrtcService';
 import { newId } from '../utils/newId';
 import { useSendImage, type PickedImage } from '../features/chat/useSendImage';
 import { useScreenColors, type ScreenColors } from '../features/theme/useScreenColors';
@@ -670,6 +669,19 @@ export default function ChatRoomScreen() {
       }
 
       const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      // Chỉ gửi tín hiệu đổ chuông; hình và tiếng sẽ vào phòng LiveKit khi người kia nhận máy
+      const sent = sendCallSignal({
+        type: 'CALL_OFFER',
+        call_id: callId,
+        room_id: roomId,
+        call_type: type,
+        caller_name: myDisplayName,
+        caller_avatar: myAvatar,
+      });
+      if (!sent) {
+        Alert.alert('Không gọi được', 'Mất kết nối tới máy chủ. Vui lòng thử lại.');
+        return;
+      }
       dispatch(
         startOutgoingCall({
           callId,
@@ -684,14 +696,8 @@ export default function ChatRoomScreen() {
           isGroup: false,
         }),
       );
-      webrtcService.createPeerConnection(otherMember.userId, true, type).then(() => {
-        webrtcService.makeOffer(otherMember.userId, callId, roomId, type, {
-          caller_name: myDisplayName,
-          caller_avatar: myAvatar,
-        });
-      });
     } else {
-      // Gọi nhóm (Group Calling qua WebRTC Mesh)
+      // Gọi nhóm: một CALL_OFFER duy nhất, gateway tự mời mọi thành viên; tất cả vào chung một phòng LiveKit
       const groupMembers = (currentRoom?.members || []).filter(
         (m) => m.userId !== userId && m.userId !== HQ_AI_BOT_ID
       );
@@ -710,6 +716,18 @@ export default function ChatRoomScreen() {
         isSpeaking: false,
       }));
 
+      const sentGroup = sendCallSignal({
+        type: 'CALL_OFFER',
+        call_id: callId,
+        room_id: roomId,
+        call_type: type,
+        caller_name: myDisplayName,
+        caller_avatar: myAvatar,
+      });
+      if (!sentGroup) {
+        Alert.alert('Không gọi được', 'Mất kết nối tới máy chủ. Vui lòng thử lại.');
+        return;
+      }
       dispatch(
         startOutgoingCall({
           callId,
@@ -724,16 +742,6 @@ export default function ChatRoomScreen() {
           groupName: currentRoom?.name || 'Cuộc gọi nhóm',
           participants,
         }),
-      );
-
-      webrtcService.startGroupCall(
-        roomId,
-        callId,
-        type,
-        groupMembers,
-        userId,
-        myDisplayName,
-        currentRoom?.name || 'Cuộc gọi nhóm'
       );
     }
   };
