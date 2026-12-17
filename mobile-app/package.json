@@ -5,7 +5,10 @@
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
     "@expo/vector-icons": "^15.0.2",
+<<<<<<< HEAD
+=======
     "@livekit/components-react": "^2.9.26",
+>>>>>>> cebf682a7f54ef461b6235f41f837ae77ef1a923
     "@livekit/react-native": "^3.2.0",
     "@livekit/react-native-expo-plugin": "^1.2.0",
     "@livekit/react-native-webrtc": "^150.2.0",
